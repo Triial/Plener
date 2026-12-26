@@ -79,3 +79,7 @@ Invalid input returns status 400 with an `error` field.
 The HTTP server listens on `127.0.0.1` only. Requests with any other `Host` header are rejected, which
 protects against DNS rebinding. Requests without the token are rejected too, so a foreign web page open
 in the browser cannot send commands to the site.
+
+## License
+
+MIT, see [LICENSE](LICENSE). Use it, change it and send fixes.
