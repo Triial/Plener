@@ -40,6 +40,28 @@
 <button id="bRemove">Remove</button>
 <button id="bClear" title="Removes everything within 32 blocks of the position, from y up 32 blocks">Clear site</button>
 
+<fieldset style="margin-top:1rem">
+  <legend>Templates (multiblocks and setups)</legend>
+  <p>
+    <label>Corner A <input id="ax" type="number" aria-label="Corner A x"> <input id="ay" type="number" aria-label="Corner A y"> <input id="az" type="number" aria-label="Corner A z"></label>
+    <button id="bAimA" title="Corner A = the block you are looking at in game">Aim</button>
+  </p>
+  <p>
+    <label>Corner B <input id="bx" type="number" aria-label="Corner B x"> <input id="by" type="number" aria-label="Corner B y"> <input id="bz" type="number" aria-label="Corner B z"></label>
+    <button id="bAimB" title="Corner B = the block you are looking at in game">Aim</button>
+  </p>
+  <p>
+    <label>Name <input id="tname" placeholder="e.g. dynamic_tank_3x3" pattern="[a-z0-9_\-]{1,64}"></label>
+    <button id="bSave">Save region</button>
+  </p>
+  <p>
+    <label>Template <select id="tlist"></select></label>
+    <label>Rotation <select id="trot"><option>0</option><option>90</option><option>180</option><option>270</option></select></label>
+    <label title="Copies inventories and settings too. Formed multiblocks may then point at the original and break."><input id="tkeep" type="checkbox"> Keep block data</label>
+    <button id="bPlaceT" title="Places the template with its corner at the Position above">Place at position</button>
+  </p>
+</fieldset>
+
 <h3>Result</h3>
 <div id="log" role="status" aria-live="polite"></div>
 
@@ -115,11 +137,42 @@ $("bClear").onclick = () => run(() => {
   return api("clear", { ...pos(), r: 32, h: 32 });
 });
 
+const corner = c => ({ x: +$(c + "x").value, y: +$(c + "y").value, z: +$(c + "z").value });
+const aimCorner = c => run(async () => {
+  const r = await api("look");
+  for (const k of ["x", "y", "z"]) $(c + k).value = r.pos[k];
+  return r;
+});
+
+async function loadTemplates(select) {
+  const list = await api("template/list");
+  const sel = $("tlist");
+  sel.replaceChildren();
+  for (const t of list) {
+    const s = t.size;
+    sel.add(new Option(t.name + " (" + s.x + "x" + s.y + "x" + s.z + ")", t.name, false, t.name === select));
+  }
+  return list;
+}
+
+$("bAimA").onclick = () => aimCorner("a");
+$("bAimB").onclick = () => aimCorner("b");
+$("bSave").onclick = () => run(async () => {
+  const r = await api("template/save", { name: $("tname").value.trim(), from: corner("a"), to: corner("b") });
+  await loadTemplates(r.name);
+  return r;
+});
+$("bPlaceT").onclick = () => run(() => {
+  if (!$("tlist").value) throw new Error("save a template first");
+  return api("template/place", { ...pos(), name: $("tlist").value, rotation: +$("trot").value, keepData: $("tkeep").checked });
+});
+
 run(async () => {
   const list = await api("blocks");
   const dl = $("ids");
   for (const b of list) { blocks[b.id] = b.props; dl.append(new Option(b.id)); }
   $("count").textContent = list.length;
+  await loadTemplates();
   return "Connected. Loaded " + list.length + " blocks.";
 });
 </script>

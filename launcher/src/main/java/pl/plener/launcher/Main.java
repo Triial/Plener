@@ -136,6 +136,13 @@ public final class Main {
                 site.stop();
                 yield status();
             }
+            case "/api/command" -> {
+                String line = a.has("command") ? a.get("command").getAsString().strip() : "";
+                if (line.isEmpty() || line.contains("\n") || line.contains("\r"))
+                    throw new IllegalArgumentException("give one console command, e.g. tick rate 40");
+                site.command(line.startsWith("/") ? line.substring(1) : line);
+                yield status();
+            }
             case "/api/status" -> status();
             default -> throw new IllegalArgumentException("unknown command: " + path);
         };

@@ -8,6 +8,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Rotation;
@@ -38,6 +39,9 @@ final class Api {
             }
             case "/api/look" -> look(mc);
             case "/api/clear" -> clear(lvl, a);
+            case "/api/template/save" -> Templates.save(lvl, a);
+            case "/api/template/place" -> Templates.place(lvl, a);
+            case "/api/template/list" -> Templates.list(lvl);
             default -> throw new IllegalArgumentException("unknown command: " + path);
         };
     }
@@ -93,6 +97,7 @@ final class Api {
         }
         if (!lvl.isLoaded(pos)) throw new IllegalArgumentException("position is not loaded");
         lvl.setBlock(pos, s, Block.UPDATE_ALL);
+        placedBy(lvl, pos);
         return describe(lvl.getBlockState(pos));
     }
 
@@ -143,12 +148,24 @@ final class Api {
         return o;
     }
 
-    private static BlockPos pos(JsonObject a) {
+    /** Runs the block's player-placement hook: some mods (e.g. Mekanism multiblocks) only start working from there. */
+    static void placedBy(ServerLevel lvl, BlockPos pos) {
+        BlockState s = lvl.getBlockState(pos);
+        if (s.isAir()) return;
+        try {
+            s.getBlock().setPlacedBy(lvl, pos, s, null, new ItemStack(s.getBlock()));
+        } catch (RuntimeException e) {
+            // Some mods expect a real player as the placer; the block stays placed without the hook.
+            Plener.LOG.debug("Plener: placement hook failed at {}", pos, e);
+        }
+    }
+
+    static BlockPos pos(JsonObject a) {
         if (!a.has("x") || !a.has("y") || !a.has("z")) throw new IllegalArgumentException("missing x, y, z");
         return new BlockPos(a.get("x").getAsInt(), a.get("y").getAsInt(), a.get("z").getAsInt());
     }
 
-    private static JsonObject posJson(BlockPos p) {
+    static JsonObject posJson(BlockPos p) {
         var o = new JsonObject();
         o.addProperty("x", p.getX());
         o.addProperty("y", p.getY());

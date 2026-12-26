@@ -35,6 +35,10 @@
   <input id="excludeFile" placeholder="mod file to exclude, e.g. somemod-1.0.jar" style="width:22rem" aria-label="Mod file to exclude">
   <button id="exclude" title="Excludes a mod that crashes the server from the selected pack's site">Exclude mod</button>
 </p>
+<p>
+  <input id="command" placeholder="console command, e.g. tick rate 40" style="width:22rem" aria-label="Console command">
+  <button id="send">Send</button>
+</p>
 <div id="log"></div>
 
 <script>
@@ -114,6 +118,8 @@ async function poll() {
 
 $("refresh").onclick = () => loadPacks().catch(fail);
 $("stop").onclick = () => api("stop").then(poll).catch(fail);
+$("send").onclick = () => api("command", { command: $("command").value }).then(() => { $("command").value = ""; poll(); }).catch(fail);
+$("command").addEventListener("keydown", e => { if (e.key === "Enter") $("send").click(); });
 $("exclude").onclick = () => {
   if (current === null) return fail(new Error("start a site first"));
   api("exclude", { index: current, file: $("excludeFile").value })

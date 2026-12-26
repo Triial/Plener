@@ -39,6 +39,8 @@ and start the site. When the log shows the panel link, I open it and connect the
 
 Sites live in `%LOCALAPPDATA%\Plener\sites` (`~/.plener/sites` outside Windows).
 
+The launcher page also has a console field that sends commands to the site server, e.g. `tick rate 40`.
+
 If a mod crashes the server, I put its file name in the "Exclude mod" field and start the site again.
 Exclusions are kept per site in `excluded-mods.txt`.
 
@@ -95,9 +97,28 @@ header. The token is generated on every server start and embedded in the panel p
 | `remove` | `x, y, z` | removes the block |
 | `look` | none | the block the first player is looking at and the position next to the hit face |
 | `clear` | `x, y, z, r?, h?` | clears the box x±r, z±r, from y to y+h−1 (r ≤ 64, h ≤ 64) |
+| `template/save` | `name, from{x,y,z}, to{x,y,z}` | saves the box (at most 64 per axis) as a template, including block data |
+| `template/place` | `name, x, y, z, rotation?, keepData?` | places a template with its corner at x, y, z, rotated 0, 90, 180 or 270 degrees clockwise around that corner |
+| `template/list` | none | saved templates with their sizes |
+
+Blocks placed by `place` and `template/place` run the same placement hook as when a player places them, so mods
+that only start working from there (Mekanism multiblocks, beds, doors) behave as in game.
 
 Invalid input returns status 400 with an `error` field. On startup the bridge disables mob spawning,
 the day cycle and weather. It does nothing in singleplayer worlds.
+
+## Templates
+
+A template is any saved region: a multiblock, a machine line or a whole setup. I build it once in game, mark
+two corners in the panel (aim at a block and press "Aim") and save it. Templates are stored as vanilla structure
+files in the site world (`world/generated/plener/structures`).
+
+By default a template is placed without its block data: every block starts fresh and multiblocks form again
+around their new position. Copied data keeps absolute controller positions and structure ids, so a copied
+Create tank would still point at the original controller. "Keep block data" copies inventories and settings
+too, for setups without formed multiblocks.
+
+Multiblocks that need a tool to form (for example the Immersive Engineering hammer) are formed by hand in game.
 
 ## Security
 
@@ -107,12 +128,10 @@ cannot send them commands.
 
 ## Roadmap
 
-1. Multiblocks: inserting structure templates.
-2. Test energy source and sink with FE/t measurement.
-3. Stress (SU) measurement in Create kinetic networks.
-4. Speeding up time (`/tick rate`, `/tick sprint`).
-5. Saving and loading setups.
-6. More game versions, starting with NeoForge 26.1.
+1. Test energy source and sink with FE/t measurement.
+2. Stress (SU) measurement in Create kinetic networks.
+3. Speeding up time (`/tick rate`, `/tick sprint`).
+4. More game versions, starting with NeoForge 26.1.
 
 ## License
 

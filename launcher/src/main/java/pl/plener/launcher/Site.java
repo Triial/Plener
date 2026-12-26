@@ -68,7 +68,13 @@ final class Site {
     synchronized void stop() throws IOException {
         if (process == null || !process.isAlive()) return;
         state = State.STOPPING;
-        console.write("stop\n");
+        command("stop");
+    }
+
+    /** Sends a line to the server console, as if typed there. */
+    synchronized void command(String line) throws IOException {
+        if (process == null || !process.isAlive()) throw new IllegalStateException("the server is not running");
+        console.write(line + "\n");
         console.flush();
     }
 
