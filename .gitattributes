@@ -1,0 +1,5 @@
+* text=auto
+*.java text working-tree-encoding=cp1250
+*.bat text eol=crlf
+gradlew text eol=lf
+*.jar binary

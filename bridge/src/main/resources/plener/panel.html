@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Plener</title>
+<style>
+  body { font: 14px system-ui, sans-serif; margin: 1.5rem; max-width: 46rem; color: #222; }
+  fieldset { border: 1px solid #ccc; border-radius: 6px; margin-bottom: 1rem; }
+  label { display: inline-block; margin: .25rem .75rem .25rem 0; }
+  input[type=number] { width: 5.5rem; }
+  #id { width: 26rem; }
+  button { margin: .25rem .4rem .25rem 0; padding: .35rem .8rem; }
+  #props label { min-width: 12rem; }
+  #log { white-space: pre-wrap; background: #f4f4f4; padding: .6rem; border-radius: 6px; min-height: 3rem; }
+  .err { color: #b00020; }
+</style>
+</head>
+<body>
+<h1>Plener</h1>
+
+<fieldset>
+  <legend>Position</legend>
+  <label>x <input id="x" type="number" value="0"></label>
+  <label>y <input id="y" type="number" value="-60"></label>
+  <label>z <input id="z" type="number" value="0"></label>
+  <button id="bLook" title="Takes the block you are looking at in game; the position is the space next to the hit face">Aim from game</button>
+</fieldset>
+
+<fieldset>
+  <legend>Block</legend>
+  <label for="id">ID (<span id="count">...</span> blocks)</label><br>
+  <input id="id" list="ids" placeholder="e.g. create:shaft" autocomplete="off">
+  <datalist id="ids"></datalist>
+  <div id="props"></div>
+</fieldset>
+
+<button id="bPlace">Place</button>
+<button id="bRotate">Rotate 90&deg;</button>
+<button id="bRead">Read block</button>
+<button id="bRemove">Remove</button>
+<button id="bClear" title="Removes everything within 32 blocks of the position, from y up 32 blocks">Clear site</button>
+
+<h3>Result</h3>
+<div id="log" role="status" aria-live="polite"></div>
+
+<script>
+const TOKEN = "%TOKEN%";
+const $ = id => document.getElementById(id);
+const blocks = {};
+
+async function api(cmd, args = {}) {
+  const r = await fetch("/api/" + cmd, {
+    method: "POST",
+    headers: { "X-Plener-Token": TOKEN, "Content-Type": "application/json" },
+    body: JSON.stringify(args)
+  });
+  const data = await r.json();
+  if (!r.ok) throw new Error(data.error || r.status);
+  return data;
+}
+
+function show(v, isErr) {
+  $("log").className = isErr ? "err" : "";
+  $("log").textContent = typeof v === "string" ? v : JSON.stringify(v, null, 2);
+}
+
+const pos = () => ({ x: +$("x").value, y: +$("y").value, z: +$("z").value });
+
+function renderProps(id, current = {}) {
+  const box = $("props");
+  box.replaceChildren();
+  for (const [name, values] of Object.entries(blocks[id] || {})) {
+    const label = document.createElement("label");
+    const sel = document.createElement("select");
+    sel.dataset.prop = name;
+    for (const v of values) sel.add(new Option(v, v, false, v === current[name]));
+    label.append(name + " ", sel);
+    box.append(label);
+  }
+}
+
+function chosenProps() {
+  const p = {};
+  for (const s of $("props").querySelectorAll("select")) p[s.dataset.prop] = s.value;
+  return p;
+}
+
+function fill(state) {
+  $("id").value = state.id;
+  renderProps(state.id, state.props);
+}
+
+async function run(fn) {
+  try { show(await fn()); } catch (e) { show("Error: " + e.message, true); }
+}
+
+$("id").addEventListener("change", () => renderProps($("id").value));
+$("bLook").onclick = () => run(async () => {
+  const r = await api("look");
+  for (const k of ["x", "y", "z"]) $(k).value = r.adjacent[k];
+  return r;
+});
+$("bPlace").onclick = () => run(async () => {
+  const id = $("id").value.trim();
+  if (!blocks[id]) throw new Error("unknown block: " + id);
+  const r = await api("place", { ...pos(), id, props: chosenProps() });
+  fill(r);
+  return r;
+});
+$("bRotate").onclick = () => run(async () => { const r = await api("rotate", pos()); fill(r); return r; });
+$("bRead").onclick = () => run(async () => { const r = await api("block", pos()); fill(r); return r; });
+$("bRemove").onclick = () => run(() => api("remove", pos()));
+$("bClear").onclick = () => run(() => {
+  if (!confirm("Remove all blocks within 32 blocks of the position?")) return "cancelled";
+  return api("clear", { ...pos(), r: 32, h: 32 });
+});
+
+run(async () => {
+  const list = await api("blocks");
+  const dl = $("ids");
+  for (const b of list) { blocks[b.id] = b.props; dl.append(new Option(b.id)); }
+  $("count").textContent = list.length;
+  return "Connected. Loaded " + list.length + " blocks.";
+});
+</script>
+</body>
+</html>
