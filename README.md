@@ -100,12 +100,29 @@ header. The token is generated on every server start and embedded in the panel p
 | `template/save` | `name, from{x,y,z}, to{x,y,z}` | saves the box (at most 64 per axis) as a template, including block data |
 | `template/place` | `name, x, y, z, rotation?, keepData?` | places a template with its corner at x, y, z, rotated 0, 90, 180 or 270 degrees clockwise around that corner |
 | `template/list` | none | saved templates with their sizes |
+| `probe/add` | `kind, x, y, z, side?, rate?` | attaches an energy probe: `source` pushes energy into the block, `sink` pulls it out; `side` is `auto` (default) or a direction, `rate` the maximum per tick |
+| `probe/list` | none | probes with the amount moved in the last 20 ticks (`perTick`), since start (`average`) and in total |
+| `probe/remove`, `probe/reset` | `id` | removes a probe or clears its statistics |
 
 Blocks placed by `place` and `template/place` run the same placement hook as when a player places them, so mods
-that only start working from there (Mekanism multiblocks, beds, doors) behave as in game.
+that only start working from there (Mekanism multiblocks, beds, doors) behave as in game. On 1.21 the block also gets
+the item's default data, which is where Mekanism keeps its default side configuration.
 
 Invalid input returns status 400 with an `error` field. On startup the bridge disables mob spawning,
 the day cycle and weather. It does nothing in singleplayer worlds.
+
+## Energy measurement
+
+Plener measures energy with virtual probes instead of its own blocks, so the game client needs no extra mod.
+A source probe feeds a block every tick and counts what it accepts: attached to a running machine it shows the
+machine's draw. A sink probe drains a block every tick and counts what it gives: attached to a generator it
+shows the generator's output. Generators that only push energy into neighbours are measured through a battery
+placed next to them, with the sink on the battery.
+
+Probes count in FE on NeoForge and Forge. Fabric (Team Reborn Energy) is not supported yet.
+
+The site keeps the 5 x 5 chunks around the origin loaded (x and z from -32 to 47), so machines there run
+without a player nearby.
 
 ## Templates
 
@@ -128,10 +145,10 @@ cannot send them commands.
 
 ## Roadmap
 
-1. Test energy source and sink with FE/t measurement.
-2. Stress (SU) measurement in Create kinetic networks.
-3. Speeding up time (`/tick rate`, `/tick sprint`).
-4. More game versions, starting with NeoForge 26.1.
+1. Stress (SU) measurement in Create kinetic networks.
+2. Speeding up time (`/tick rate`, `/tick sprint`).
+3. More game versions, starting with NeoForge 26.1.
+4. Energy probes on Fabric.
 
 ## License
 

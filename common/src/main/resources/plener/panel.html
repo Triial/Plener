@@ -62,6 +62,23 @@
   </p>
 </fieldset>
 
+<fieldset>
+  <legend>Energy probes</legend>
+  <p>
+    <label>Kind <select id="pkind">
+      <option value="source" title="Pushes energy into the block and measures what it accepts">source (feeds a consumer)</option>
+      <option value="sink" title="Pulls energy out of the block and measures what it gives">sink (drains a generator or battery)</option>
+    </select></label>
+    <label>Side <select id="pside"><option>auto</option><option>down</option><option>up</option><option>north</option><option>south</option><option>west</option><option>east</option></select></label>
+    <label>Max per tick <input id="prate" type="number" min="1" placeholder="unlimited" style="width:7rem"></label>
+    <button id="bProbe" title="Attaches the probe to the block at the Position above">Add at position</button>
+  </p>
+  <table style="border-collapse:collapse;width:100%">
+    <thead><tr><th align="left">#</th><th align="left">Kind</th><th align="left">Block</th><th align="left">Side</th><th align="right">Now /t</th><th align="right">Average /t</th><th align="right">Total</th><th align="left">Status</th><th></th></tr></thead>
+    <tbody id="probes"></tbody>
+  </table>
+</fieldset>
+
 <h3>Result</h3>
 <div id="log" role="status" aria-live="polite"></div>
 
@@ -167,12 +184,51 @@ $("bPlaceT").onclick = () => run(() => {
   return api("template/place", { ...pos(), name: $("tlist").value, rotation: +$("trot").value, keepData: $("tkeep").checked });
 });
 
+const num = v => v.toLocaleString("en-US", { maximumFractionDigits: 1 });
+
+async function refreshProbes() {
+  try {
+    const list = await api("probe/list");
+    const body = $("probes");
+    body.replaceChildren();
+    for (const p of list) {
+      const tr = document.createElement("tr");
+      const cells = [p.id, p.kind, p.pos.x + " " + p.pos.y + " " + p.pos.z, p.side,
+        num(p.perTick) + " " + p.unit, num(p.average) + " " + p.unit, num(p.total) + " " + p.unit, p.status];
+      cells.forEach((v, i) => {
+        const td = document.createElement("td");
+        td.textContent = v;
+        if (i >= 4 && i <= 6) td.align = "right";
+        tr.append(td);
+      });
+      const td = document.createElement("td");
+      for (const [label, cmd] of [["Reset", "probe/reset"], ["Remove", "probe/remove"]]) {
+        const b = document.createElement("button");
+        b.textContent = label;
+        b.onclick = () => run(() => api(cmd, { id: p.id }));
+        td.append(b);
+      }
+      tr.append(td);
+      body.append(tr);
+    }
+  } finally {
+    setTimeout(refreshProbes, 1000);
+  }
+}
+
+$("bProbe").onclick = () => run(() => {
+  const args = { ...pos(), kind: $("pkind").value, side: $("pside").value };
+  if ($("prate").value) args.rate = +$("prate").value;
+  return api("probe/add", args);
+});
+
 run(async () => {
   const list = await api("blocks");
   const dl = $("ids");
   for (const b of list) { blocks[b.id] = b.props; dl.append(new Option(b.id)); }
   $("count").textContent = list.length;
   await loadTemplates();
+  refreshProbes();
   return "Connected. Loaded " + list.length + " blocks.";
 });
 </script>

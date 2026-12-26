@@ -12,6 +12,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.Property;
 import net.minecraft.world.phys.BlockHitResult;
@@ -42,6 +43,10 @@ final class Api {
             case "/api/template/save" -> Templates.save(lvl, a);
             case "/api/template/place" -> Templates.place(lvl, a);
             case "/api/template/list" -> Templates.list(lvl);
+            case "/api/probe/add" -> Probes.add(lvl, a);
+            case "/api/probe/list" -> Probes.list();
+            case "/api/probe/remove" -> Probes.remove(a);
+            case "/api/probe/reset" -> Probes.reset(a);
             default -> throw new IllegalArgumentException("unknown command: " + path);
         };
     }
@@ -148,12 +153,18 @@ final class Api {
         return o;
     }
 
-    /** Runs the block's player-placement hook: some mods (e.g. Mekanism multiblocks) only start working from there. */
+    /**
+     * Finishes a placement the way placing the block item does: applies the item's default data to the block entity
+     * (Mekanism keeps its default side configuration there) and runs the placement hook (Mekanism multiblocks form from it).
+     */
     static void placedBy(ServerLevel lvl, BlockPos pos) {
         BlockState s = lvl.getBlockState(pos);
         if (s.isAir()) return;
+        ItemStack stack = new ItemStack(s.getBlock());
         try {
-            s.getBlock().setPlacedBy(lvl, pos, s, null, new ItemStack(s.getBlock()));
+            BlockEntity be = lvl.getBlockEntity(pos);
+            if (be != null) Plener.applyItemData.accept(be, stack);
+            s.getBlock().setPlacedBy(lvl, pos, s, null, stack);
         } catch (RuntimeException e) {
             // Some mods expect a real player as the placer; the block stays placed without the hook.
             Plener.LOG.debug("Plener: placement hook failed at {}", pos, e);
