@@ -1,0 +1,33 @@
+# Mod IDs that only work on the game client and crash or misbehave on a dedicated server.
+# Fabric mods marked "environment": "client" are skipped automatically and need no entry here.
+betteradvancedtooltips
+borderlesswindow
+cleanswing
+colorfulhearts
+controlling
+darkmodeeverywhere
+defaultoptions
+drippyloadingscreen
+durabilitytooltip
+embeddium
+enchdesc
+entityculling
+euphoria_patcher
+extremesoundmuffler
+fancymenu
+flickerfix
+fpsreducer
+iris
+keybindspurger
+legendarytooltips
+melody
+moreoverlays
+mousetweaks
+oculus
+rubidium
+searchables
+sodium
+sodium_extra
+sound_physics_remastered
+toastcontrol
+zume

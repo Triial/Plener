@@ -1,0 +1,11 @@
+apply plugin: 'fabric-loom'
+
+dependencies {
+    minecraft "com.mojang:minecraft:${mc_version}"
+    mappings loom.officialMojangMappings()
+    modImplementation "net.fabricmc:fabric-loader:${fabric_loader}"
+    modImplementation fabricApi.module('fabric-lifecycle-events-v1', fabric_api)
+}
+
+sourceSets.main.java.srcDir rootProject.file('fabric/src/main/java')
+sourceSets.main.resources.srcDir rootProject.file('fabric/src/main/resources')

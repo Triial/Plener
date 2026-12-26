@@ -1,66 +1,90 @@
 # Plener
 
 Plener is my test site for designing and testing Minecraft block setups outside the actual game world.
-It runs next to your modpacks, not inside them: you pick one of your installed packs and Plener starts
-a local test server with that pack's mods.
+It runs next to your modpacks, not inside them: you pick one of your installed packs and Plener builds
+a local test server with that pack's mods. Nothing in the pack itself is changed.
 
-How it works:
+## How it works
 
-- a local NeoForge server with the pack's mods runs a flat, empty test world,
-- the `plener-bridge` mod exposes an HTTP API on that server, reachable from `127.0.0.1` only,
-- a browser panel controls the site, and a Minecraft client connected to the server is the 3D view.
+1. The launcher finds packs installed by CurseForge, Modrinth App, FTB App and Prism Launcher.
+2. For the selected pack it downloads the matching loader server from the official source, hard-links
+   the pack's mods into a site folder (no copying), skips client-only mods and adds the Plener bridge mod.
+3. The server runs a flat, empty creative world. The bridge exposes an HTTP API on `127.0.0.1`.
+4. A browser panel controls the site, and your own game client, connected to `localhost`, is the 3D view.
 
 I use the game client as the view because it is the only thing that renders every modded block
 faithfully: dynamic models, Create animations and formed multiblocks.
 
-## Status
+## Supported packs
 
-Stage 1 (done): bridge mod, flat test site, placing, rotating, reading and removing blocks from the panel.
+| Loader | Minecraft |
+|---|---|
+| NeoForge | 1.21.1 |
+| Forge | 1.20.1 |
+| Fabric (and Quilt packs running Fabric mods) | 1.20.1, 1.21.1 |
 
-Planned:
+Other versions from 1.20 up show in the launcher as "not supported yet". Each new version needs its own
+bridge build, see [Adding a version](#adding-a-version).
 
-1. Launcher: detect installed packs (CurseForge, Modrinth App, FTB App, Prism) and build a test server for the selected one.
-2. Multiblocks: inserting structure templates.
-3. Test energy source and sink with FE/t measurement.
-4. Stress (SU) measurement in Create kinetic networks.
-5. Speeding up time (`/tick rate`, `/tick sprint`).
-6. Saving and loading setups.
+## Running
 
-## Requirements
+Requires Java 21.
 
-- Java 21
-- NeoForge 21.1.x server (Minecraft 1.21.1)
+```
+java -jar plener-<version>.jar
+```
+
+The launcher opens `http://127.0.0.1:25579/` in the browser. There I accept the Minecraft EULA, pick a pack
+and start the site. When the log shows the panel link, I open it and connect the game to `localhost`.
+
+Sites live in `%LOCALAPPDATA%\Plener\sites` (`~/.plener/sites` outside Windows).
+
+If a mod crashes the server, I put its file name in the "Exclude mod" field and start the site again.
+Exclusions are kept per site in `excluded-mods.txt`.
+
+The site server runs without authentication (`online-mode=false`) so that any launcher can join, and for that
+reason it only accepts connections from this computer (`server-ip=127.0.0.1`).
 
 ## Building
 
 ```
-cd bridge
 gradlew build
 ```
 
-The mod jar ends up in `bridge/build/libs/plener-<version>.jar`. I drop it into the server's `mods` folder.
+The launcher with all bridges inside ends up in `launcher/build/libs/plener-<version>.jar`.
 
-If an antivirus scans HTTPS traffic, Java does not trust its certificate and downloading dependencies
-fails with `PKIX path building failed`. In that case I set this before building:
+If an antivirus scans HTTPS traffic, Java does not trust its certificate and downloads fail with
+`PKIX path building failed`. In that case I set this before building:
 
 ```
 set JAVA_OPTS=-Djavax.net.ssl.trustStoreType=Windows-ROOT
 ```
 
-## Running
+The launcher sets this itself at runtime on Windows.
 
-1. Start the server with the mod. The log shows `Plener: panel at http://127.0.0.1:25580/`.
-2. Open that address in a browser.
-3. Connect to the server with a Minecraft client to see the site.
+## Project layout
 
-The port can be changed with the JVM property `-Dplener.port=<port>`.
+| Folder | Content |
+|---|---|
+| `common` | Bridge code shared by all loaders: HTTP server, API commands, panel page. Uses only vanilla Minecraft classes. |
+| `neoforge-1.21.1`, `forge-1.20.1` | Loader entry point and mod metadata for one game version. |
+| `fabric` | Fabric entry point and metadata, shared by all Fabric versions. |
+| `fabric-1.20.1`, `fabric-1.21.1` | Version settings only (`gradle.properties`). |
+| `launcher` | Pack detection, server installation, site management and the launcher page. |
 
-On startup the mod disables mob spawning, the day cycle and weather on the server.
+### Adding a version
 
-## API
+1. Add a folder named `<loader>-<minecraft version>` with a `gradle.properties` (copy a neighbour) and,
+   for Forge and NeoForge, the entry class and mod metadata.
+2. Add it to `settings.gradle` and to the `bridges` list in `launcher/build.gradle`.
+3. Run `gradlew :<folder>:runServer` and check the API (see below) on the dev server.
 
-Every command is `POST /api/<command>` with a JSON body and an `X-Plener-Token` header.
-The token is generated randomly on every server start and embedded in the panel page.
+If vanilla classes changed in that version, the shared code in `common` needs a version-specific variant.
+
+## Bridge API
+
+Every command is `POST /api/<command>` on `http://127.0.0.1:25580` with a JSON body and an `X-Plener-Token`
+header. The token is generated on every server start and embedded in the panel page.
 
 | Command | Arguments | Result |
 |---|---|---|
@@ -72,13 +96,23 @@ The token is generated randomly on every server start and embedded in the panel 
 | `look` | none | the block the first player is looking at and the position next to the hit face |
 | `clear` | `x, y, z, r?, h?` | clears the box x±r, z±r, from y to y+h−1 (r ≤ 64, h ≤ 64) |
 
-Invalid input returns status 400 with an `error` field.
+Invalid input returns status 400 with an `error` field. On startup the bridge disables mob spawning,
+the day cycle and weather. It does nothing in singleplayer worlds.
 
 ## Security
 
-The HTTP server listens on `127.0.0.1` only. Requests with any other `Host` header are rejected, which
-protects against DNS rebinding. Requests without the token are rejected too, so a foreign web page open
-in the browser cannot send commands to the site.
+Both the launcher and the bridge listen on `127.0.0.1` only, reject requests with a foreign `Host` header
+(DNS rebinding) and require a per-start token in a request header, so a web page open in the browser
+cannot send them commands.
+
+## Roadmap
+
+1. Multiblocks: inserting structure templates.
+2. Test energy source and sink with FE/t measurement.
+3. Stress (SU) measurement in Create kinetic networks.
+4. Speeding up time (`/tick rate`, `/tick sprint`).
+5. Saving and loading setups.
+6. More game versions, starting with NeoForge 26.1.
 
 ## License
 

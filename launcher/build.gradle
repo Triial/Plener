@@ -1,0 +1,47 @@
+apply plugin: 'java'
+
+version = mod_version
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    implementation 'com.google.code.gson:gson:2.15.0'
+    testImplementation platform('org.junit:junit-bom:5.13.4')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+test {
+    useJUnitPlatform()
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'windows-1250'
+}
+
+var bridges = ['neoforge-1.21.1', 'forge-1.20.1', 'fabric-1.21.1', 'fabric-1.20.1']
+bridges.each { evaluationDependsOn(":$it") }
+
+processResources {
+    bridges.each { name ->
+        var bridge = project(":$name")
+        // Fabric runs intermediary-mapped jars, legacy Forge runs reobfuscated (SRG) jars.
+        var task = name.startsWith('fabric') ? 'remapJar' : name.startsWith('forge') ? 'reobfJar' : 'jar'
+        from(bridge.tasks.named(task)) {
+            into 'bridges'
+            rename { "plener-${name}.jar" }
+        }
+    }
+}
+
+jar {
+    archiveBaseName = 'plener'
+    manifest {
+        attributes 'Main-Class': 'pl.plener.launcher.Main'
+    }
+    from { configurations.runtimeClasspath.collect { zipTree(it) } }
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+}

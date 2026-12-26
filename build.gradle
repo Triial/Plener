@@ -1,0 +1,29 @@
+plugins {
+    id 'net.neoforged.moddev' version '2.0.151' apply false
+    id 'net.neoforged.moddev.legacyforge' version '2.0.151' apply false
+    id 'fabric-loom' version '1.17.21' apply false
+}
+
+configure(subprojects.findAll { it.name != 'launcher' }) {
+    apply plugin: 'java'
+
+    version = mod_version
+    group = 'pl.plener'
+    base.archivesName = "plener-${project.name}"
+    java.toolchain.languageVersion = JavaLanguageVersion.of(project.java_version as int)
+
+    sourceSets.main.java.srcDir rootProject.file('common/src/main/java')
+    sourceSets.main.resources.srcDir rootProject.file('common/src/main/resources')
+
+    tasks.withType(JavaCompile).configureEach {
+        options.encoding = 'windows-1250'
+    }
+
+    processResources {
+        var props = [version: version, mc_range: project.mc_range]
+        inputs.properties props
+        filesMatching(['META-INF/*mods.toml', 'fabric.mod.json']) {
+            expand props
+        }
+    }
+}

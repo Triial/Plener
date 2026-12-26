@@ -1,0 +1,19 @@
+modLoader="javafml"
+loaderVersion="[1,)"
+license="MIT"
+
+[[mods]]
+modId="plener"
+version="${version}"
+displayName="Plener Bridge"
+displayTest="IGNORE_SERVER_VERSION"
+description='''
+Bridge mod for Plener: a local HTTP API for placing and rotating blocks on a test server.
+'''
+
+[[dependencies.plener]]
+    modId="minecraft"
+    type="required"
+    versionRange="${mc_range}"
+    ordering="NONE"
+    side="BOTH"

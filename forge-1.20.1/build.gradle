@@ -1,0 +1,16 @@
+apply plugin: 'net.neoforged.moddev.legacyforge'
+
+legacyForge {
+    version = forge_version
+    runs {
+        server {
+            server()
+            programArgument '--nogui'
+        }
+    }
+    mods {
+        plener {
+            sourceSet(sourceSets.main)
+        }
+    }
+}

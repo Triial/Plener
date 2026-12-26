@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "id": "plener",
+  "version": "${version}",
+  "name": "Plener Bridge",
+  "description": "Bridge mod for Plener: a local HTTP API for placing and rotating blocks on a test server.",
+  "license": "MIT",
+  "environment": "server",
+  "entrypoints": {
+    "server": ["pl.plener.bridge.PlenerFabric"]
+  },
+  "depends": {
+    "fabricloader": ">=0.14",
+    "minecraft": "${mc_range}",
+    "fabric-lifecycle-events-v1": "*"
+  }
+}
