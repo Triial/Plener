@@ -5,6 +5,7 @@ dependencies {
     mappings loom.officialMojangMappings()
     modImplementation "net.fabricmc:fabric-loader:${fabric_loader}"
     modImplementation fabricApi.module('fabric-lifecycle-events-v1', fabric_api)
+    include modImplementation("teamreborn:energy:${energy_version}")
 }
 
 sourceSets.main.java.srcDir rootProject.file('fabric/src/main/java')

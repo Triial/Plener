@@ -90,8 +90,8 @@ header. The token is generated on every server start and embedded in the panel p
 
 | Command | Arguments | Result |
 |---|---|---|
-| `blocks` | none | every registered block with the possible values of its properties |
-| `block` | `x, y, z` | block state at the position |
+| `blocks` | none | every registered block with the possible values (`props`) and the default state (`defaults`) of its properties |
+| `block` | `x, y, z` | block state at the position (400 when the chunk is not loaded) |
 | `place` | `x, y, z, id, props?` | places a block, e.g. `{"id":"create:shaft","props":{"axis":"x"}}` |
 | `rotate` | `x, y, z` | rotates the block 90 degrees around the vertical axis |
 | `remove` | `x, y, z` | removes the block |
@@ -100,6 +100,7 @@ header. The token is generated on every server start and embedded in the panel p
 | `template/save` | `name, from{x,y,z}, to{x,y,z}` | saves the box (at most 64 per axis) as a template, including block data |
 | `template/place` | `name, x, y, z, rotation?, keepData?` | places a template with its corner at x, y, z, rotated 0, 90, 180 or 270 degrees clockwise around that corner |
 | `template/list` | none | saved templates with their sizes |
+| `tick` | `rate` or `sprint` or `reset` | speeds time up by running the vanilla `tick` command: `rate` is ticks per second, `sprint` a number of ticks to run as fast as possible, `reset` goes back to 20 and stops a sprint. Minecraft 1.20.1 has no such command and returns 400 |
 | `probe/add` | `kind, x, y, z, side?, rate?` | attaches an energy probe: `source` pushes energy into the block, `sink` pulls it out; `side` is `auto` (default) or a direction, `rate` the maximum per tick |
 | `probe/list` | none | probes with the amount moved in the last 20 ticks (`perTick`), since start (`average`) and in total |
 | `probe/remove`, `probe/reset` | `id` | removes a probe or clears its statistics |
@@ -108,7 +109,7 @@ Blocks placed by `place` and `template/place` run the same placement hook as whe
 that only start working from there (Mekanism multiblocks, beds, doors) behave as in game. On 1.21 the block also gets
 the item's default data, which is where Mekanism keeps its default side configuration.
 
-Invalid input returns status 400 with an `error` field. On startup the bridge disables mob spawning,
+Commands that change or read blocks reject positions in unloaded chunks. Invalid input and invalid JSON return status 400 with an `error` field, a command that does not finish in 30 seconds returns 504 and is cancelled if it has not started. On startup the bridge disables mob spawning,
 the day cycle and weather. It does nothing in singleplayer worlds.
 
 ## Energy measurement
@@ -118,6 +119,8 @@ A source probe feeds a block every tick and counts what it accepts: attached to 
 machine's draw. A sink probe drains a block every tick and counts what it gives: attached to a generator it
 shows the generator's output. Generators that only push energy into neighbours are measured through a battery
 placed next to them, with the sink on the battery.
+
+Ticks while the chunk is not loaded are not counted, so they do not dilute the average. A mod that throws while a probe works does not stop the server: the probe shows `error: ...` as its status.
 
 Probes count in FE on NeoForge and Forge. Fabric (Team Reborn Energy) is not supported yet.
 
@@ -141,7 +144,7 @@ Multiblocks that need a tool to form (for example the Immersive Engineering hamm
 
 Both the launcher and the bridge listen on `127.0.0.1` only, reject requests with a foreign `Host` header
 (DNS rebinding) and require a per-start token in a request header, so a web page open in the browser
-cannot send them commands.
+cannot send them commands. If the panel cannot start (for example the port is busy), the bridge logs the error and leaves the world untouched.
 
 ## Roadmap
 

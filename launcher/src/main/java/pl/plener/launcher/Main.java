@@ -129,7 +129,9 @@ public final class Main {
                 String file = a.has("file") ? a.get("file").getAsString().strip() : "";
                 if (!file.endsWith(".jar") || file.contains("/") || file.contains("\\"))
                     throw new IllegalArgumentException("give a mod file name, e.g. somemod-1.0.jar");
-                site.exclude(pack(a), file);
+                Pack p = a.has("index") ? pack(a) : site.pack();
+                if (p == null) throw new IllegalArgumentException("start a site first, or select a pack");
+                site.exclude(p, file);
                 yield Map.of("excluded", file);
             }
             case "/api/stop" -> {

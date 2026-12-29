@@ -33,6 +33,7 @@ final class Probes {
         final long[] window = new long[WINDOW];
         long total, ticks;
         String status = "starting";
+        boolean live;
 
         Probe(int id, boolean source, BlockPos pos, Direction side, long rate) {
             this.id = id;
@@ -50,14 +51,23 @@ final class Probes {
         Energy energy = energy();
         for (Probe p : probes) {
             long moved;
+            // Ticks without a loaded chunk or with a failing mod are not counted, so they do not dilute the average.
+            p.live = false;
             if (!lvl.isLoaded(p.pos)) {
-                moved = 0;
                 p.status = "not loaded";
-            } else {
-                moved = p.source ? energy.insert(lvl, p.pos, p.side, p.rate) : energy.extract(lvl, p.pos, p.side, p.rate);
-                p.status = moved < 0 ? "no energy storage" : "ok";
-                moved = Math.max(moved, 0);
+                continue;
             }
+            try {
+                moved = p.source ? energy.insert(lvl, p.pos, p.side, p.rate) : energy.extract(lvl, p.pos, p.side, p.rate);
+            } catch (RuntimeException | LinkageError e) {
+                String msg = "error: " + e;
+                if (!msg.equals(p.status)) Plener.LOG.warn("Plener: probe {} failed", p.id, e);
+                p.status = msg;
+                continue;
+            }
+            p.live = true;
+            p.status = moved < 0 ? "no energy storage" : "ok";
+            moved = Math.max(moved, 0);
             p.window[(int) (p.ticks % WINDOW)] = moved;
             p.total += moved;
             p.ticks++;
@@ -136,7 +146,7 @@ final class Probes {
         o.addProperty("side", p.side == null ? "none" : p.side.getName());
         o.addProperty("rate", p.rate);
         o.addProperty("unit", energy.unit());
-        o.addProperty("perTick", n == 0 ? 0 : (double) sum / n);
+        o.addProperty("perTick", n == 0 || !p.live ? 0 : (double) sum / n);
         o.addProperty("average", p.ticks == 0 ? 0 : (double) p.total / p.ticks);
         o.addProperty("total", p.total);
         o.addProperty("ticks", p.ticks);

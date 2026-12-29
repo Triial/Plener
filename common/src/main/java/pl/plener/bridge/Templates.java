@@ -56,6 +56,7 @@ final class Templates {
                 Math.abs(from.getZ() - to.getZ()) + 1);
         if (size.getX() > MAX_SIZE || size.getY() > MAX_SIZE || size.getZ() > MAX_SIZE)
             throw new IllegalArgumentException("a template can be at most " + MAX_SIZE + " blocks along each axis");
+        Api.loadedBox(lvl, from.getX(), from.getZ(), to.getX(), to.getZ());
         StructureTemplateManager manager = lvl.getStructureManager();
         StructureTemplate t = manager.getOrCreate(id);
         // Structure voids are skipped, so air inside the box is saved and clears whatever it is placed over.
@@ -73,6 +74,8 @@ final class Templates {
         var settings = new StructurePlaceSettings().setRotation(rotation(a)).setIgnoreEntities(true);
         boolean fresh = !a.has("keepData") || !a.get("keepData").getAsBoolean();
         if (fresh) settings.addProcessor(FRESH);
+        BoundingBox area = t.getBoundingBox(settings, pos);
+        Api.loadedBox(lvl, area.minX(), area.minZ(), area.maxX(), area.maxZ());
         // Full block updates, so multiblock controllers notice their parts and form.
         if (!t.placeInWorld(lvl, pos, pos, settings, lvl.getRandom(), Block.UPDATE_ALL))
             throw new IllegalArgumentException("template " + id.getPath() + " is empty");

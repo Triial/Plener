@@ -146,6 +146,8 @@ final class Loaders {
             String line, last = "";
             while ((line = out.readLine()) != null) last = line;
             if (p.waitFor() != 0) throw new IOException("installer failed: " + last);
+        } finally {
+            p.destroyForcibly(); // a cancelled site must not leave the installer running
         }
     }
 }

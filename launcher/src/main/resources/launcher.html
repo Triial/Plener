@@ -121,8 +121,8 @@ $("stop").onclick = () => api("stop").then(poll).catch(fail);
 $("send").onclick = () => api("command", { command: $("command").value }).then(() => { $("command").value = ""; poll(); }).catch(fail);
 $("command").addEventListener("keydown", e => { if (e.key === "Enter") $("send").click(); });
 $("exclude").onclick = () => {
-  if (current === null) return fail(new Error("start a site first"));
-  api("exclude", { index: current, file: $("excludeFile").value })
+  // Without a pack started on this page the launcher excludes from its last started site.
+  api("exclude", current === null ? { file: $("excludeFile").value } : { index: current, file: $("excludeFile").value })
     .then(r => { $("status").textContent = "Excluded " + r.excluded + ". Start the site again."; })
     .catch(fail);
 };

@@ -3,6 +3,7 @@ package pl.plener.bridge;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
@@ -31,14 +32,15 @@ final class Api {
         ServerLevel lvl = mc.overworld();
         return switch (path) {
             case "/api/blocks" -> blocks();
-            case "/api/block" -> describe(lvl.getBlockState(pos(a)));
+            case "/api/block" -> describe(lvl.getBlockState(loaded(lvl, pos(a))));
             case "/api/place" -> place(lvl, a);
-            case "/api/rotate" -> rotate(lvl, pos(a));
+            case "/api/rotate" -> rotate(lvl, loaded(lvl, pos(a)));
             case "/api/remove" -> {
-                lvl.setBlock(pos(a), Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+                lvl.setBlock(loaded(lvl, pos(a)), Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
                 yield describe(Blocks.AIR.defaultBlockState());
             }
             case "/api/look" -> look(mc);
+            case "/api/tick" -> tick(mc, a);
             case "/api/clear" -> clear(lvl, a);
             case "/api/template/save" -> Templates.save(lvl, a);
             case "/api/template/place" -> Templates.place(lvl, a);
@@ -51,7 +53,7 @@ final class Api {
         };
     }
 
-    /** Every registered block (all mods) with the possible values of its state properties. */
+    /** Every registered block (all mods) with the possible values and the default value of its state properties. */
     private static JsonArray blocks() {
         if (blocksCache != null) return blocksCache;
         var arr = new JsonArray();
@@ -61,6 +63,7 @@ final class Api {
             var props = new JsonObject();
             for (Property<?> p : b.getStateDefinition().getProperties()) props.add(p.getName(), values(p));
             o.add("props", props);
+            o.add("defaults", describe(b.defaultBlockState()).get("props"));
             arr.add(o);
         }
         return blocksCache = arr;
@@ -100,7 +103,7 @@ final class Api {
                 s = with(s, p, e.getValue().getAsString());
             }
         }
-        if (!lvl.isLoaded(pos)) throw new IllegalArgumentException("position is not loaded");
+        loaded(lvl, pos);
         lvl.setBlock(pos, s, Block.UPDATE_ALL);
         placedBy(lvl, pos);
         return describe(lvl.getBlockState(pos));
@@ -140,6 +143,7 @@ final class Api {
         int r = a.has("r") ? a.get("r").getAsInt() : 32, h = a.has("h") ? a.get("h").getAsInt() : 32;
         if (r < 0 || r > MAX_CLEAR_R || h < 1 || h > MAX_CLEAR_H)
             throw new IllegalArgumentException("r must be 0.." + MAX_CLEAR_R + ", h 1.." + MAX_CLEAR_H);
+        loadedBox(lvl, c.getX() - r, c.getZ() - r, c.getX() + r, c.getZ() + r);
         int n = 0;
         var air = Blocks.AIR.defaultBlockState();
         for (BlockPos p : BlockPos.betweenClosed(c.offset(-r, 0, -r), c.offset(r, h - 1, r))) {
@@ -169,6 +173,41 @@ final class Api {
             // Some mods expect a real player as the placer; the block stays placed without the hook.
             Plener.LOG.debug("Plener: placement hook failed at {}", pos, e);
         }
+    }
+
+    /** Returns pos, or throws a 400 error when its chunk is not loaded. */
+    static BlockPos loaded(ServerLevel lvl, BlockPos pos) {
+        if (!lvl.isLoaded(pos)) throw new IllegalArgumentException("position is not loaded");
+        return pos;
+    }
+
+    /** Throws a 400 error unless every chunk under the box is loaded. */
+    static void loadedBox(ServerLevel lvl, int x1, int z1, int x2, int z2) {
+        for (int cx = Math.min(x1, x2) >> 4; cx <= Math.max(x1, x2) >> 4; cx++)
+            for (int cz = Math.min(z1, z2) >> 4; cz <= Math.max(z1, z2) >> 4; cz++)
+                if (!lvl.hasChunk(cx, cz)) throw new IllegalArgumentException("the area is not loaded");
+    }
+
+    /** Speeds time up with the vanilla tick command: {rate: n}, {sprint: ticks} or {reset: true}. */
+    private static JsonObject tick(MinecraftServer mc, JsonObject a) {
+        var dispatcher = mc.getCommands().getDispatcher();
+        if (dispatcher.getRoot().getChild("tick") == null)
+            throw new IllegalArgumentException("this Minecraft version has no tick command (needs 1.21 or newer)");
+        String cmd;
+        if (a.has("reset")) cmd = "tick rate 20";
+        else if (a.has("rate")) cmd = "tick rate " + a.get("rate").getAsFloat();
+        else if (a.has("sprint")) cmd = "tick sprint " + a.get("sprint").getAsInt();
+        else throw new IllegalArgumentException("give rate, sprint or reset");
+        try {
+            // reset also ends a running sprint; "stop" fails harmlessly when none runs
+            if (a.has("reset")) try { dispatcher.execute("tick sprint stop", mc.createCommandSourceStack()); } catch (CommandSyntaxException ignored) { }
+            dispatcher.execute(cmd, mc.createCommandSourceStack());
+        } catch (CommandSyntaxException e) {
+            throw new IllegalArgumentException(e.getMessage());
+        }
+        var o = new JsonObject();
+        o.addProperty("command", cmd);
+        return o;
     }
 
     static BlockPos pos(JsonObject a) {

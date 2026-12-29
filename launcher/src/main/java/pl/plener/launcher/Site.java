@@ -37,6 +37,8 @@ final class Site {
     private volatile Pack pack;
     private Process process;
     private Writer console;
+    private Thread worker;
+    private boolean cancelled;
 
     Site(Path root) {
         this.root = root;
@@ -60,12 +62,21 @@ final class Site {
             log.clear();
         }
         state = State.PREPARING;
+        cancelled = false;
         Thread t = new Thread(() -> run(p, memoryGb), "plener-site");
         t.setDaemon(true);
+        worker = t;
         t.start();
     }
 
     synchronized void stop() throws IOException {
+        if (state == State.PREPARING || state == State.STARTING && (process == null || !process.isAlive())) {
+            // No server process yet (downloads, installer): cancel the preparation instead.
+            cancelled = true;
+            state = State.STOPPING;
+            worker.interrupt();
+            return;
+        }
         if (process == null || !process.isAlive()) return;
         state = State.STOPPING;
         command("stop");
@@ -117,6 +128,7 @@ final class Site {
             Path dir = dir(p);
             Files.createDirectories(dir);
             String java = Path.of(System.getProperty("java.home"), "bin", "java").toString();
+            requireFabricApi(p);
             String version = Loaders.version(p);
             List<String> serverArgs = Loaders.install(p, version, dir, java, this::print);
             linkMods(p, dir);
@@ -128,8 +140,9 @@ final class Site {
             cmd.addAll(Loaders.javaOptions());
             cmd.addAll(serverArgs);
             print("Starting " + p.loader() + " " + p.mc() + " server with " + memoryGb + " GB");
-            state = State.STARTING;
             synchronized (this) {
+                if (cancelled) throw new InterruptedException("stopped");
+                state = State.STARTING;
                 process = new ProcessBuilder(cmd).directory(dir.toFile()).redirectErrorStream(true).start();
                 console = process.outputWriter(StandardCharsets.UTF_8);
             }
@@ -148,9 +161,39 @@ final class Site {
             state = state == State.STOPPING ? State.STOPPED : State.FAILED;
             print("Server exited with code " + code);
         } catch (Exception e) {
-            state = State.FAILED;
-            print("Error: " + e.getMessage());
+            boolean stopped;
+            synchronized (this) {
+                stopped = cancelled;
+                state = stopped ? State.STOPPED : State.FAILED;
+            }
+            print(stopped ? "Stopped before the server started" : "Error: " + e.getMessage());
         }
+    }
+
+    private static void requireFabricApi(Pack p) throws IOException {
+        if (p.bridgeLoader().equals("fabric") && !hasFabricApi(p.gameDir().resolve("mods")))
+            throw new IllegalStateException("This pack has no Fabric API in its mods folder. The Plener bridge needs it"
+                    + " (fabric-lifecycle-events-v1): add Fabric API to the pack and start the site again.");
+    }
+
+    /** True when a mod jar is Fabric API or one of its modules that include fabric-lifecycle-events-v1. */
+    static boolean hasFabricApi(Path mods) throws IOException {
+        if (!Files.isDirectory(mods)) return false;
+        try (Stream<Path> jars = Files.list(mods)) {
+            for (Path jar : jars.filter(f -> f.toString().endsWith(".jar")).toList()) {
+                try (var z = new ZipFile(jar.toFile())) {
+                    var e = z.getEntry("fabric.mod.json");
+                    if (e == null) continue;
+                    var j = JsonParser.parseString(new String(z.getInputStream(e).readAllBytes(), StandardCharsets.UTF_8))
+                            .getAsJsonObject();
+                    String id = j.has("id") ? j.get("id").getAsString() : "";
+                    if (id.equals("fabric-api") || id.equals("fabric-lifecycle-events-v1")) return true;
+                } catch (Exception ignored) {
+                    // Unreadable jar: keep looking.
+                }
+            }
+        }
+        return false;
     }
 
     /** Hard-links the pack's mods into the site (no copying, the pack stays untouched) and adds the bridge. */

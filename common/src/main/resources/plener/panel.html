@@ -63,6 +63,15 @@
 </fieldset>
 
 <fieldset>
+  <legend>Time (needs Minecraft 1.21 or newer)</legend>
+  <label>Ticks per second <input id="trate" type="number" min="1" max="10000" value="20" style="width:6rem"></label>
+  <button id="bRate">Set speed</button>
+  <label>Sprint ticks <input id="tsprint" type="number" min="1" value="1200" style="width:6rem"></label>
+  <button id="bSprint">Sprint</button>
+  <button id="bTReset" title="Back to 20 ticks per second and stops a sprint">Reset</button>
+</fieldset>
+
+<fieldset>
   <legend>Energy probes</legend>
   <p>
     <label>Kind <select id="pkind">
@@ -85,7 +94,7 @@
 <script>
 const TOKEN = "%TOKEN%";
 const $ = id => document.getElementById(id);
-const blocks = {};
+const blocks = {}, defaults = {};
 
 async function api(cmd, args = {}) {
   const r = await fetch("/api/" + cmd, {
@@ -105,7 +114,7 @@ function show(v, isErr) {
 
 const pos = () => ({ x: +$("x").value, y: +$("y").value, z: +$("z").value });
 
-function renderProps(id, current = {}) {
+function renderProps(id, current = defaults[id] || {}) {
   const box = $("props");
   box.replaceChildren();
   for (const [name, values] of Object.entries(blocks[id] || {})) {
@@ -222,10 +231,14 @@ $("bProbe").onclick = () => run(() => {
   return api("probe/add", args);
 });
 
+$("bRate").onclick = () => run(() => api("tick", { rate: +$("trate").value }));
+$("bSprint").onclick = () => run(() => api("tick", { sprint: +$("tsprint").value }));
+$("bTReset").onclick = () => run(() => api("tick", { reset: true }));
+
 run(async () => {
   const list = await api("blocks");
   const dl = $("ids");
-  for (const b of list) { blocks[b.id] = b.props; dl.append(new Option(b.id)); }
+  for (const b of list) { blocks[b.id] = b.props; defaults[b.id] = b.defaults; dl.append(new Option(b.id)); }
   $("count").textContent = list.length;
   await loadTemplates();
   refreshProbes();

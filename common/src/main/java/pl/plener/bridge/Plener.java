@@ -29,6 +29,16 @@ public final class Plener {
     public static void start(MinecraftServer mc) {
         // Never touch a singleplayer world if the mod ends up in a regular game.
         if (!mc.isDedicatedServer()) return;
+        PanelServer panel;
+        try {
+            panel = new PanelServer(mc, PORT);
+            panel.start();
+        } catch (Exception e) {
+            // Leave the world untouched when the panel cannot start (for example the port is busy).
+            LOG.error("Plener: failed to start the panel on port {}", PORT, e);
+            return;
+        }
+        http = panel;
         // The test site must stay static: no mobs, weather or day cycle interfering with measurements.
         var rules = mc.getGameRules();
         rules.getRule(GameRules.RULE_DOMOBSPAWNING).set(false, mc);
@@ -37,12 +47,6 @@ public final class Plener {
         // Keep the site area running without a player nearby, so machines work while they are measured.
         for (int x = -SITE_CHUNK_RADIUS; x <= SITE_CHUNK_RADIUS; x++)
             for (int z = -SITE_CHUNK_RADIUS; z <= SITE_CHUNK_RADIUS; z++) mc.overworld().setChunkForced(x, z, true);
-        try {
-            http = new PanelServer(mc, PORT);
-            http.start();
-        } catch (Exception e) {
-            LOG.error("Plener: failed to start the panel on port {}", PORT, e);
-        }
     }
 
     /** Called by loader entry points at the end of every server tick. */
