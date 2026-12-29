@@ -6,6 +6,7 @@ import org.junit.jupiter.api.io.TempDir;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Set;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
@@ -27,19 +28,22 @@ class SiteTest {
     @Test
     void detectsFabricApiOrItsLifecycleModule() throws IOException {
         mod("sodium.jar", "sodium");
-        assertFalse(Site.hasFabricApi(dir));
+        assertFalse(Site.hasFabricApi(dir, Set.of()));
         mod("fabric-api.jar", "fabric-api");
-        assertTrue(Site.hasFabricApi(dir));
+        assertTrue(Site.hasFabricApi(dir, Set.of()));
     }
 
     @Test
-    void lifecycleModuleAloneCounts() throws IOException {
+    void bothModulesAreNeededWithoutFullApi() throws IOException {
         mod("lifecycle.jar", "fabric-lifecycle-events-v1");
-        assertTrue(Site.hasFabricApi(dir));
+        assertFalse(Site.hasFabricApi(dir, Set.of()));
+        mod("transfer.jar", "fabric-transfer-api-v1");
+        assertTrue(Site.hasFabricApi(dir, Set.of()));
+        assertFalse(Site.hasFabricApi(dir, Set.of("transfer.jar")));
     }
 
     @Test
     void missingModsFolderMeansNoFabricApi() throws IOException {
-        assertFalse(Site.hasFabricApi(dir.resolve("none")));
+        assertFalse(Site.hasFabricApi(dir.resolve("none"), Set.of()));
     }
 }

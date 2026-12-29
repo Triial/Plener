@@ -142,10 +142,22 @@ final class Loaders {
 
     private static void run(List<String> cmd, Path dir, Consumer<String> log) throws IOException, InterruptedException {
         Process p = new ProcessBuilder(cmd).directory(dir.toFile()).redirectErrorStream(true).start();
-        try (var out = p.inputReader()) {
-            String line, last = "";
-            while ((line = out.readLine()) != null) last = line;
-            if (p.waitFor() != 0) throw new IOException("installer failed: " + last);
+        var last = new String[]{""};
+        // Reading blocks and ignores interrupts, so it runs aside while this thread waits interruptibly.
+        var reader = new Thread(() -> {
+            try (var out = p.inputReader()) {
+                String line;
+                while ((line = out.readLine()) != null) last[0] = line;
+            } catch (IOException ignored) {
+                // The process was killed.
+            }
+        }, "plener-installer-output");
+        reader.setDaemon(true);
+        reader.start();
+        try {
+            int code = p.waitFor();
+            reader.join(5000);
+            if (code != 0) throw new IOException("installer failed: " + last[0]);
         } finally {
             p.destroyForcibly(); // a cancelled site must not leave the installer running
         }

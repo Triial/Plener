@@ -79,7 +79,7 @@ final class Probes {
         String kind = a.has("kind") ? a.get("kind").getAsString() : "";
         if (!kind.equals("source") && !kind.equals("sink")) throw new IllegalArgumentException("kind must be source or sink");
         boolean source = kind.equals("source");
-        BlockPos pos = Api.pos(a);
+        BlockPos pos = Api.loaded(lvl, Api.pos(a));
         long rate = a.has("rate") ? a.get("rate").getAsLong() : Integer.MAX_VALUE;
         if (rate < 1) throw new IllegalArgumentException("rate must be at least 1");
         Direction side = side(a, lvl, pos, source, energy);

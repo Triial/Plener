@@ -71,7 +71,7 @@ The launcher sets this itself at runtime on Windows.
 | `common` | Bridge code shared by all loaders: HTTP server, API commands, panel page. Uses only vanilla Minecraft classes. |
 | `neoforge-1.21.1`, `forge-1.20.1` | Loader entry point and mod metadata for one game version. |
 | `fabric` | Fabric entry point and metadata, shared by all Fabric versions. |
-| `fabric-1.20.1`, `fabric-1.21.1` | Version settings only (`gradle.properties`). |
+| `fabric-1.20.1`, `fabric-1.21.1` | Version settings (`gradle.properties`) and the version-specific item data class. |
 | `launcher` | Pack detection, server installation, site management and the launcher page. |
 
 ### Adding a version
@@ -93,6 +93,7 @@ header. The token is generated on every server start and embedded in the panel p
 | `blocks` | none | every registered block with the possible values (`props`) and the default state (`defaults`) of its properties |
 | `block` | `x, y, z` | block state at the position (400 when the chunk is not loaded) |
 | `place` | `x, y, z, id, props?` | places a block, e.g. `{"id":"create:shaft","props":{"axis":"x"}}` |
+| `stress` | `x, y, z` | Create only: the block `speed` (RPM) and its network `stress`, `capacity` (SU) and `overStressed` |
 | `rotate` | `x, y, z` | rotates the block 90 degrees around the vertical axis |
 | `remove` | `x, y, z` | removes the block |
 | `look` | none | the block the first player is looking at and the position next to the hit face |
@@ -122,10 +123,12 @@ placed next to them, with the sink on the battery.
 
 Ticks while the chunk is not loaded are not counted, so they do not dilute the average. A mod that throws while a probe works does not stop the server: the probe shows `error: ...` as its status.
 
-Probes count in FE on NeoForge and Forge. Fabric (Team Reborn Energy) is not supported yet.
+Probes count in FE on NeoForge and Forge, and in E (Team Reborn Energy) on Fabric.
 
 The site keeps the 5 x 5 chunks around the origin loaded (x and z from -32 to 47), so machines there run
 without a player nearby.
+
+"Read stress" shows the speed of a Create block and the stress and capacity of its whole kinetic network in SU.
 
 ## Templates
 
@@ -148,10 +151,7 @@ cannot send them commands. If the panel cannot start (for example the port is bu
 
 ## Roadmap
 
-1. Stress (SU) measurement in Create kinetic networks.
-2. Speeding up time (`/tick rate`, `/tick sprint`).
-3. More game versions, starting with NeoForge 26.1.
-4. Energy probes on Fabric.
+1. More game versions, starting with NeoForge 26.1.
 
 ## License
 

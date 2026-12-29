@@ -44,7 +44,6 @@
 <script>
 const TOKEN = "%TOKEN%";
 const $ = id => document.getElementById(id);
-let current = null;
 
 async function api(cmd, args = {}) {
   const r = await fetch("/api/" + cmd, {
@@ -90,7 +89,6 @@ async function loadPacks() {
 
 async function start(index) {
   try {
-    current = index;
     await api("start", { index, eula: $("eula").checked, memory: +$("memory").value });
     poll();
   } catch (e) { fail(e); }
@@ -121,8 +119,8 @@ $("stop").onclick = () => api("stop").then(poll).catch(fail);
 $("send").onclick = () => api("command", { command: $("command").value }).then(() => { $("command").value = ""; poll(); }).catch(fail);
 $("command").addEventListener("keydown", e => { if (e.key === "Enter") $("send").click(); });
 $("exclude").onclick = () => {
-  // Without a pack started on this page the launcher excludes from its last started site.
-  api("exclude", current === null ? { file: $("excludeFile").value } : { index: current, file: $("excludeFile").value })
+  // The launcher excludes from its last started site.
+  api("exclude", { file: $("excludeFile").value })
     .then(r => { $("status").textContent = "Excluded " + r.excluded + ". Start the site again."; })
     .catch(fail);
 };

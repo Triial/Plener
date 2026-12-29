@@ -39,6 +39,7 @@ final class Api {
                 lvl.setBlock(loaded(lvl, pos(a)), Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
                 yield describe(Blocks.AIR.defaultBlockState());
             }
+            case "/api/stress" -> Kinetics.read(lvl, loaded(lvl, pos(a)));
             case "/api/look" -> look(mc);
             case "/api/tick" -> tick(mc, a);
             case "/api/clear" -> clear(lvl, a);
@@ -193,14 +194,15 @@ final class Api {
         var dispatcher = mc.getCommands().getDispatcher();
         if (dispatcher.getRoot().getChild("tick") == null)
             throw new IllegalArgumentException("this Minecraft version has no tick command (needs 1.21 or newer)");
+        boolean reset = a.has("reset") && a.get("reset").getAsBoolean();
         String cmd;
-        if (a.has("reset")) cmd = "tick rate 20";
+        if (reset) cmd = "tick rate 20";
         else if (a.has("rate")) cmd = "tick rate " + a.get("rate").getAsFloat();
         else if (a.has("sprint")) cmd = "tick sprint " + a.get("sprint").getAsInt();
         else throw new IllegalArgumentException("give rate, sprint or reset");
         try {
             // reset also ends a running sprint; "stop" fails harmlessly when none runs
-            if (a.has("reset")) try { dispatcher.execute("tick sprint stop", mc.createCommandSourceStack()); } catch (CommandSyntaxException ignored) { }
+            if (reset) try { dispatcher.execute("tick sprint stop", mc.createCommandSourceStack()); } catch (CommandSyntaxException ignored) { }
             dispatcher.execute(cmd, mc.createCommandSourceStack());
         } catch (CommandSyntaxException e) {
             throw new IllegalArgumentException(e.getMessage());

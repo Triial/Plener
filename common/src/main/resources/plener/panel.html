@@ -37,6 +37,7 @@
 <button id="bPlace">Place</button>
 <button id="bRotate">Rotate 90&deg;</button>
 <button id="bRead">Read block</button>
+<button id="bStress" title="Speed, stress and capacity (SU) of the Create network at the position">Read stress (Create)</button>
 <button id="bRemove">Remove</button>
 <button id="bClear" title="Removes everything within 32 blocks of the position, from y up 32 blocks">Clear site</button>
 
@@ -157,6 +158,7 @@ $("bPlace").onclick = () => run(async () => {
 });
 $("bRotate").onclick = () => run(async () => { const r = await api("rotate", pos()); fill(r); return r; });
 $("bRead").onclick = () => run(async () => { const r = await api("block", pos()); fill(r); return r; });
+$("bStress").onclick = () => run(() => api("stress", pos()));
 $("bRemove").onclick = () => run(() => api("remove", pos()));
 $("bClear").onclick = () => run(() => {
   if (!confirm("Remove all blocks within 32 blocks of the position?")) return "cancelled";

@@ -153,7 +153,9 @@ final class Site {
                     Matcher m = PANEL.matcher(line);
                     if (m.find()) {
                         panelUrl = m.group(1);
-                        state = State.RUNNING;
+                        synchronized (this) {
+                            if (state == State.STARTING) state = State.RUNNING;
+                        }
                     }
                 }
             }
@@ -170,30 +172,39 @@ final class Site {
         }
     }
 
-    private static void requireFabricApi(Pack p) throws IOException {
-        if (p.bridgeLoader().equals("fabric") && !hasFabricApi(p.gameDir().resolve("mods")))
+    private void requireFabricApi(Pack p) throws IOException {
+        if (p.bridgeLoader().equals("fabric") && !hasFabricApi(p.gameDir().resolve("mods"), excluded(p)))
             throw new IllegalStateException("This pack has no Fabric API in its mods folder. The Plener bridge needs it"
-                    + " (fabric-lifecycle-events-v1): add Fabric API to the pack and start the site again.");
+                    + " (and it must not be excluded): add Fabric API to the pack and start the site again.");
     }
 
-    /** True when a mod jar is Fabric API or one of its modules that include fabric-lifecycle-events-v1. */
-    static boolean hasFabricApi(Path mods) throws IOException {
+    /** True when the mods contain Fabric API, or both modules the bridge and its energy library need. */
+    static boolean hasFabricApi(Path mods, Set<String> excluded) throws IOException {
         if (!Files.isDirectory(mods)) return false;
+        boolean lifecycle = false, transfer = false;
         try (Stream<Path> jars = Files.list(mods)) {
             for (Path jar : jars.filter(f -> f.toString().endsWith(".jar")).toList()) {
+                if (excluded.contains(jar.getFileName().toString())) continue;
                 try (var z = new ZipFile(jar.toFile())) {
                     var e = z.getEntry("fabric.mod.json");
                     if (e == null) continue;
                     var j = JsonParser.parseString(new String(z.getInputStream(e).readAllBytes(), StandardCharsets.UTF_8))
                             .getAsJsonObject();
                     String id = j.has("id") ? j.get("id").getAsString() : "";
-                    if (id.equals("fabric-api") || id.equals("fabric-lifecycle-events-v1")) return true;
+                    if (id.equals("fabric-api")) return true;
+                    lifecycle |= id.equals("fabric-lifecycle-events-v1");
+                    transfer |= id.equals("fabric-transfer-api-v1");
                 } catch (Exception ignored) {
                     // Unreadable jar: keep looking.
                 }
             }
         }
-        return false;
+        return lifecycle && transfer;
+    }
+
+    private Set<String> excluded(Pack p) throws IOException {
+        if (!Files.exists(exclusions(p))) return Set.of();
+        return new HashSet<>(Files.readAllLines(exclusions(p)).stream().map(String::trim).toList());
     }
 
     /** Hard-links the pack's mods into the site (no copying, the pack stays untouched) and adds the bridge. */
@@ -204,8 +215,7 @@ final class Site {
         try (Stream<Path> old = Files.list(mods)) {
             for (Path f : old.toList()) if (Files.isRegularFile(f)) Files.delete(f);
         }
-        Set<String> excluded = new HashSet<>();
-        if (Files.exists(exclusions(p))) excluded.addAll(Files.readAllLines(exclusions(p)).stream().map(String::trim).toList());
+        Set<String> excluded = excluded(p);
         int linked = 0, skipped = 0;
         try (Stream<Path> jars = Files.list(p.gameDir().resolve("mods"))) {
             for (Path jar : jars.filter(f -> f.toString().endsWith(".jar")).toList()) {
